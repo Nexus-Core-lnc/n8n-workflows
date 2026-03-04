@@ -1,0 +1,616 @@
+{
+  "name": "agent veille",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1a438afa-83d8-4277-9d4d-8e8358be799d",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://arxiv.org/rss/cs.AI",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        -240
+      ],
+      "id": "c8761de0-6d96-490a-bfb1-08266f9e3355",
+      "name": "RSS Read"
+    },
+    {
+      "parameters": {
+        "url": "https://news.ycombinator.com/rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        -80
+      ],
+      "id": "200f56fa-a738-49d5-807b-be2a2c0b5ccc",
+      "name": "RSS Read1"
+    },
+    {
+      "parameters": {
+        "url": "https://arxiv.org/rss/cs.AI",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        96
+      ],
+      "id": "e9736068-e6d7-4da3-9132-e2fcf5f97996",
+      "name": "RSS Read2"
+    },
+    {
+      "parameters": {
+        "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        256,
+        240
+      ],
+      "id": "dd276956-f88c-4a1c-91dd-6d9f4d5c8e27",
+      "name": "RSS Read3"
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        576,
+        -16
+      ],
+      "id": "d3253f1c-58e4-4823-9abc-b34deff5be42",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst chunks = [];\n\nfor (const item of items) {\n  const title = item.json.title || '';\n  const desc = (item.json.content || item.json.description || item.json.summary || '')\n    .replace(/<[^>]+>/g, '').trim();\n  const link = item.json.link || item.json.url || '';\n  const date = item.json.pubDate || item.json.isoDate || new Date().toISOString();\n  const text = `${title}\\n\\n${desc}`;\n\n  if (text.length < 100) continue;\n\n  const words = text.split(' ');\n  for (let j = 0; j < words.length; j += 500) {\n    const chunk = words.slice(j, j + 500).join(' ');\n    chunks.push({\n      json: {\n        id: `${link}-${j}-${Date.now()}`,\n        content: chunk,\n        metadata: { source: link, title, date: date.substring(0, 10) }\n      }\n    });\n  }\n}\n\nreturn chunks;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        32
+      ],
+      "id": "83d5d5d1-c216-4e0c-882b-43e7539a2ae1",
+      "name": "Code in JavaScript",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Données Gemini (nœud actuel)\nconst geminiData = $input.item.json;\n\n// Données du chunk (nœud précédent via index)\nconst chunkData = $('Code in JavaScript').item.json;\n\nconst embedding = geminiData?.embedding?.values;\n\nif (!embedding) {\n  throw new Error('Embedding vide : ' + JSON.stringify(geminiData));\n}\n\nreturn [{\n  json: {\n    id: chunkData.id,\n    content: chunkData.content,\n    embedding: JSON.stringify(embedding),\n    metadata: chunkData.metadata\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        32
+      ],
+      "id": "9d41a90e-fcb1-4a64-865d-6c2469208000",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=AIzaSyBO7JLj7LOErNnQQqWlpb1aXOj1ZYJhorY",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "models/gemini-embedding-001"
+            },
+            {
+              "name": "content",
+              "value": "={{ { \"parts\": [{ \"text\": $json.content }] } }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1008,
+        32
+      ],
+      "id": "04b0eef7-00b8-4abd-b810-a67f3cbd660b",
+      "name": "embedding"
+    },
+    {
+      "parameters": {
+        "tableId": "documents",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "id",
+              "fieldValue": "={{ $json.id }}"
+            },
+            {
+              "fieldId": "content",
+              "fieldValue": "={{ $json.content }}"
+            },
+            {
+              "fieldId": "embedding",
+              "fieldValue": "={{ $json.embedding }}"
+            },
+            {
+              "fieldId": "metadata",
+              "fieldValue": "={{ JSON.stringify($json.metadata) }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        32
+      ],
+      "id": "2f89507a-02ec-41b5-b7c4-29f58e010386",
+      "name": "Create a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "bJJ1mQCVWeo8uroJ",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fe32478b-5991-492e-9e02-877274d14e90",
+              "name": "question",
+              "value": "={{ $json.message.text }}",
+              "type": "string"
+            },
+            {
+              "id": "d57fc608-ab5f-468a-bb2f-86f79a59fede",
+              "name": "chat_id",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        416
+      ],
+      "id": "62ee3daf-095e-4597-9bd0-5f815e250254",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=AIzaSyCxT3ZQTwqbVvK4Ra1i2_uH4d2FO0Ls9f0",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"models/gemini-embedding-001\",\n  \"content\": {\n    \"parts\": [{ \"text\": \"={{ $('Edit Fields').first().json.question }}\" }]\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        416
+      ],
+      "id": "b0758c7c-7c07-4ffc-bfc6-7ff6027c972b",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        416
+      ],
+      "id": "b40c4ed1-095d-4b86-90c4-94e6a6a280ee",
+      "name": "Telegram Trigger",
+      "webhookId": "e509ca72-938d-4cff-b64b-8c82915d72e2",
+      "credentials": {
+        "telegramApi": {
+          "id": "XUU2WvOIdOvahRLE",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ahonrwwbbfwudbdemdtw.supabase.co/rest/v1/rpc/match_documents",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey ",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFob25yd3diYmZ3dWRiZGVtZHR3Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MTY5MTkzMywiZXhwIjoyMDg3MjY3OTMzfQ.9Au-wnssc15BBH6_pyoPX_e5B1ZhaRCT-xgt7x01_Qg"
+            },
+            {
+              "name": "Authorization ",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFob25yd3diYmZ3dWRiZGVtZHR3Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MTY5MTkzMywiZXhwIjoyMDg3MjY3OTMzfQ.9Au-wnssc15BBH6_pyoPX_e5B1ZhaRCT-xgt7x01_Qg"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "query_embedding",
+              "value": "={{ $json.embedding.values }}"
+            },
+            {
+              "name": "match_threshold",
+              "value": "0.3"
+            },
+            {
+              "name": "match_count",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        656,
+        416
+      ],
+      "id": "803696a8-b202-409c-828c-3c58a692b3cd",
+      "name": "HTTP Request1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.all().map(item => item.json);\nconst question = $('Edit Fields').first().json.question;\nconst chatId = $('Edit Fields').first().json.chat_id;\n\nlet context = '';\nconst sources = new Set();\n\nfor (const doc of results) {\n  context += `\\n---\\n${doc.content}\\n`;\n  const m = doc.metadata;\n  sources.add(`• ${m.title?.substring(0, 60)} — ${m.date}\\n  ${m.source}`);\n}\n\nreturn [{\n  json: {\n    question,\n    chatId,\n    context: context.substring(0, 4000),\n    sources: [...sources].join('\\n')\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        416
+      ],
+      "id": "025dabe4-a224-4dfa-a8b8-7b599cc895b2",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GROQ_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "=llama-3.3-70b-versatile"
+            },
+            {
+              "name": "messages",
+              "value": "={{ [{\"role\": \"system\", \"content\": \"Tu es un expert en veille IA. Réponds uniquement à partir du contexte.\\n\\nCONTEXTE:\\n\" + $json.context}, {\"role\": \"user\", \"content\": $json.question}] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1072,
+        416
+      ],
+      "id": "50676187-7967-4b34-be18-240fc6e10455",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Edit Fields').first().json.chat_id }}",
+        "text": "={{ $json.choices[0].message.content }}\n\n📚 *Sources :*\n{{ $('Code in JavaScript2').first().json.sources }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1280,
+        416
+      ],
+      "id": "7ce24d31-b83c-4125-8a54-8ad4f8946253",
+      "name": "Send a text message",
+      "webhookId": "67afdcd5-cd47-42b9-a14d-fc4fbe8df56f",
+      "credentials": {
+        "telegramApi": {
+          "id": "XUU2WvOIdOvahRLE",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Telegram Trigger": [
+      {
+        "json": {
+          "update_id": 584164021,
+          "message": {
+            "message_id": 31,
+            "from": {
+              "id": 7428352308,
+              "is_bot": false,
+              "first_name": "Mitou",
+              "last_name": "Gds",
+              "language_code": "fr"
+            },
+            "chat": {
+              "id": 7428352308,
+              "first_name": "Mitou",
+              "last_name": "Gds",
+              "type": "private"
+            },
+            "date": 1771829715,
+            "text": "b"
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "RSS Read2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "RSS Read3": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "embedding": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row": {
+      "main": [
+        []
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "8df816a8-22f7-4050-a0a7-89d1782a3238",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "702f184b9922811d0a2707714030e759bdf14193d6ecb36f5330a149b5502ea4"
+  },
+  "id": "9x3EvMfZ6iIu2Bkx",
+  "tags": []
+}
