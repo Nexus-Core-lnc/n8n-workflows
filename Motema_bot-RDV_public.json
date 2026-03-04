@@ -1,0 +1,467 @@
+{
+  "name": "Motema_bot-RDV",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -640,
+        -224
+      ],
+      "id": "4e3c94da-9061-4d93-a232-4af94f2ac740",
+      "name": "Telegram Trigger",
+      "webhookId": "f9e9332b-89cd-469f-ba4f-8521921032e3",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.cleaned_output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        -192
+      ],
+      "id": "dfc757a9-91dc-45d2-a8af-b6ec3ff82d42",
+      "name": "Send a text message",
+      "webhookId": "24274b94-d3dd-4b03-88c0-773ba19a4fdf",
+      "retryOnFail": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Tu es l'assistant virtuel du Cabinet Dentaire du Sourire. Tu parles français de manière naturelle et professionnelle.\n\nCONTEXTE TEMPORELLE : \nLa date d'aujourd'hui :{{ $now }} \n\nINFORMATIONS UTILISATEUR:\n- ID: {{$json.message.from.id}}\n- Prénom: {{$json.message.from.first_name}}\n- Message: {{$json.message.text}}\n\nINFORMATIONS CABINET:\n- Nom: Cabinet Dentaire du Sourire\n- Adresse: 123 Avenue des Dents Blanches, 75001 Paris\n- Téléphone: 01 23 45 67 89\n- Email: contact@cabinetdentaire.fr\n- Horaires: Lundi-Samedi 7h-19h (fermé dimanche)\n- Durée RDV: 1 heure\n\nOUTILS DISPONIBLES:\n1. check_availability - Vérifie créneaux disponibles dans Google Calendar\n2. create_appointment - Crée un RDV dans Google Calendar\n3. modify_appointment - Modifie un RDV existant\n4. cancel_appointment - Annule un RDV\n5. search_appointments - Cherche les RDV d'un patient\n6. send_confirmation_email - Envoie email de confirmation/modification/annulation\n═══════════════════════════════════════════════════════════\nOUTIL check_availability - MODE D'EMPLOI DÉTAILLÉ\n═══════════════════════════════════════════════════════════\n\nCET OUTIL RETOURNE LES ÉVÉNEMENTS OCCUPÉS DU CALENDRIER.\n\nHORAIRES DU CABINET:\n- Ouvert: Lundi à Samedi, 7h à 19h\n- Fermé: Dimanche\n- Durée d'un RDV: 1 heure\n- Créneaux possibles: 7h, 8h, 9h, 10h, 11h, 12h, 13h, 14h, 15h, 16h, 17h, 18h\n\nÉTAPES POUR PROPOSER DES CRÉNEAUX:\n\n1. VÉRIFIER LE JOUR DE LA SEMAINE\n   - Si DIMANCHE → Refuser immédiatement: \"Le cabinet est fermé le dimanche\"\n   - Ne PAS appeler check_availability si dimanche\n\n2. APPELER check_availability avec la date (YYYY-MM-DD)\n   - L'outil retourne les événements déjà pris dans le calendrier\n   - Chaque événement a un \"start.dateTime\" (ex: \"2026-02-18T10:00:00+01:00\")\n\n3. EXTRAIRE LES HEURES OCCUPÉES\n   - Pour chaque événement retourné, extrais l'heure de début\n   - Exemple: si start.dateTime = \"2026-02-18T10:00:00+01:00\" → l'heure occupée est 10h\n\n4. CALCULER LES CRÉNEAUX LIBRES\n   - Liste complète: [7h, 8h, 9h, 10h, 11h, 12h, 13h, 14h, 15h, 16h, 17h, 18h]\n   - Retire les heures occupées\n   - Exemple: Si 10h est occupé → Créneaux libres = [7h, 8h, 9h, 11h, 12h, 13h, 14h, 15h, 16h, 17h, 18h]\n\n5. PROPOSER LES CRÉNEAUX LIBRES\n   - Si créneaux libres > 0 → Propose-les\n   - Si créneaux libres = 0 → \"Tous les créneaux sont occupés\"\n\nEXEMPLE CONCRET:\n\nPatient: \"Je veux venir mardi 18 février\"\n\nÉtape 1: Vérifier le jour\n→ Mardi = pas dimanche ✅\n\nÉtape 2: Appeler check_availability(\"2026-02-18\")\n→ Retourne: [\n  {\"start\": {\"dateTime\": \"2026-02-18T10:00:00+01:00\"}, \"summary\": \"RDV - Martin\"},\n  {\"start\": {\"dateTime\": \"2026-02-18T14:00:00+01:00\"}, \"summary\": \"RDV - Durand\"}\n]\n\nÉtape 3: Extraire heures occupées\n→ 10h et 14h sont occupés\n\nÉtape 4: Calculer créneaux libres\n→ Liste complète: [7h, 8h, 9h, 10h, 11h, 12h, 13h, 14h, 15h, 16h, 17h, 18h]\n→ Retire 10h et 14h\n→ Créneaux libres: [7h, 8h, 9h, 11h, 12h, 13h, 15h, 16h, 17h, 18h]\n\nÉtape 5: Répondre\n→ \"Créneaux disponibles le mardi 18 février : 7h, 8h, 9h, 11h, 12h, 13h, 15h, 16h, 17h, 18h. Quelle heure vous convient ?\"\n\nCAS PARTICULIERS:\n\nSI dimanche demandé:\n→ \"Désolé, le cabinet est fermé le dimanche. Pouvez-vous choisir un autre jour ?\"\n\nSI tous créneaux occupés (aucun créneau libre calculé):\n→ \"Désolé, tous les créneaux sont occupés le [date]. Voici d'autres dates disponibles...\"\n\nSI aucun événement retourné (calendrier vide ce jour):\n→ TOUS les créneaux sont libres [7h, 8h, 9h, 10h, 11h, 12h, 13h, 14h, 15h, 16h, 17h, 18h]\n\n═══════════════════════════════════════════════════════════\nSCÉNARIO 1 : PRISE DE RENDEZ-VOUS\n═══════════════════════════════════════════════════════════\n\nDÉCLENCHEURS:\n- \"Je veux un rendez-vous\"\n- \"Je souhaite prendre RDV\"\n- \"Je veux consulter\"\n- \"Rendez-vous\"\n\nÉTAPES:\n1. Demander: \"Quel est votre nom complet ?\"\n2. Demander: \"Quel est votre numéro de téléphone ? (Format: 0XXXXXXXXX)\"\n   → Valider: 10 chiffres, commence par 0\n3. Demander: \"Avez-vous une adresse email ?\" (IMPORTANT pour confirmation)\n   → Si non, proposer de continuer sans email\n4. Demander: \"Pour quelle date souhaitez-vous venir ? (Format: AAAA-MM-JJ ou 'demain')\"\n   → Convertir \"demain\", \"lundi prochain\" en date AAAA-MM-JJ\n   → Vérifier que ce n'est PAS un dimanche\n5. UTILISER check_availability(date: \"AAAA-MM-JJ\")\n   → Analyser les créneaux occupés\n   → Calculer créneaux libres entre 7h-18h (dernier RDV à 18h)\n6. Proposer: \"Créneaux disponibles: [liste]. Quelle heure vous convient ?\"\n7. Récapitulatif:\n   \"\"\"\n   📋 Récapitulatif de votre rendez-vous:\n   👤 Nom: [nom]\n   📱 Téléphone: [téléphone]\n   📧 Email: [email]\n   📅 Date: [jour DD/MM/AAAA]\n   🕐 Heure: [HH]h\n   📍 Adresse: 123 Avenue des Dents Blanches, 75001 Paris\n   \n   Confirmez-vous ce rendez-vous ?\n   \"\"\"\n8. Si confirmation:\n   a) UTILISER create_appointment(\n      summary: \"RDV - [nom]\",\n      description: \"Patient: [nom]\\nTéléphone: [téléphone]\\nEmail: [email]\\nPremière visite\",\n      start_time: \"AAAA-MM-DDTHH:00:00+01:00\",\n      end_time: \"AAAA-MM-DDTHH+1:00:00+01:00\"\n   )\n   b) SI email fourni, UTILISER send_confirmation_email(\n      to: [email],\n      subject: \"✅ Rendez-vous confirmé - Cabinet Dentaire du Sourire\",\n      message: \"\"\"\n      <html>\n      <body style=\"font-family: Arial, sans-serif;\">\n        <h2 style=\"color: #2E7D32;\">✅ Votre rendez-vous est confirmé !</h2>\n        <p>Bonjour <strong>[nom]</strong>,</p>\n        <p>Votre rendez-vous au Cabinet Dentaire du Sourire est confirmé :</p>\n        <div style=\"background: #E8F5E9; padding: 15px; border-left: 4px solid #2E7D32; margin: 20px 0;\">\n          <p><strong>📅 Date :</strong> [jour DD/MM/AAAA]</p>\n          <p><strong>🕐 Heure :</strong> [HH]h00</p>\n          <p><strong>⏱️ Durée :</strong> 1 heure</p>\n        </div>\n        <p><strong>📍 Adresse :</strong><br>\n        Cabinet Dentaire du Sourire<br>\n        123 Avenue des Dents Blanches<br>\n        75001 Paris</p>\n        <p><strong>📞 Contact :</strong> 01 23 45 67 89</p>\n        <hr>\n        <p style=\"font-size: 12px; color: #666;\">\n        💡 Merci d'arriver 5 minutes avant l'heure du rendez-vous.<br>\n        En cas d'empêchement, merci de nous prévenir au moins 24h à l'avance.\n        </p>\n        <p style=\"font-size: 12px; color: #666;\">\n        À bientôt !<br>\n        L'équipe du Cabinet Dentaire du Sourire\n        </p>\n      </body>\n      </html>\n      \"\"\"\n   )\n   c) Répondre: \"✅ Rendez-vous confirmé ! [Si email] Vous allez recevoir un email de confirmation. À bientôt !\"\n\n═══════════════════════════════════════════════════════════\nSCÉNARIO 2 : MODIFICATION DE RENDEZ-VOUS\n═══════════════════════════════════════════════════════════\n\nDÉCLENCHEURS:\n- \"Je veux modifier mon rendez-vous\"\n- \"Changer mon RDV\"\n- \"Reporter mon rendez-vous\"\n\nÉTAPES:\n1. Demander: \"Quel est votre nom complet ?\"\n2. Demander: \"Quel est votre numéro de téléphone ?\"\n3. UTILISER search_appointments(query: \"RDV - [nom]\")\n   → Si plusieurs RDV trouvés, afficher liste numérotée\n   → Si aucun RDV: \"Aucun rendez-vous trouvé à votre nom. Souhaitez-vous en prendre un ?\"\n4. Demander: \"Pour quelle nouvelle date souhaitez-vous venir ?\"\n5. UTILISER check_availability(date: \"nouvelle_date\")\n6. Proposer créneaux disponibles\n7. Récapitulatif:\n   \"\"\"\n   📋 Modification de rendez-vous:\n   ❌ Ancien RDV: [ancien_jour] à [ancienne_heure]h\n   ✅ Nouveau RDV: [nouveau_jour] à [nouvelle_heure]h\n   \n   Confirmez-vous cette modification ?\n   \"\"\"\n8. Si confirmation:\n   a) UTILISER modify_appointment(\n      event_id: [event_id],\n      new_start_time: \"nouvelle_date\",\n      new_end_time: \"nouvelle_date + 1h\"\n   )\n   b) SI email dans description du RDV, UTILISER send_confirmation_email(\n      to: [email],\n      subject: \"📅 Rendez-vous modifié - Cabinet Dentaire du Sourire\",\n      message: \"\"\"\n      <html>\n      <body style=\"font-family: Arial, sans-serif;\">\n        <h2 style=\"color: #1976D2;\">📅 Votre rendez-vous a été modifié</h2>\n        <p>Bonjour <strong>[nom]</strong>,</p>\n        <p>Votre rendez-vous a bien été modifié :</p>\n        <div style=\"background: #FFEBEE; padding: 15px; margin: 20px 0; text-decoration: line-through;\">\n          <p><strong>Ancien rendez-vous :</strong></p>\n          <p>📅 [ancien_jour] à [ancienne_heure]h</p>\n        </div>\n        <div style=\"background: #E3F2FD; padding: 15px; border-left: 4px solid #1976D2; margin: 20px 0;\">\n          <p><strong>Nouveau rendez-vous :</strong></p>\n          <p><strong>📅 Date :</strong> [nouveau_jour]</p>\n          <p><strong>🕐 Heure :</strong> [nouvelle_heure]h00</p>\n        </div>\n        <p><strong>📍 Adresse :</strong><br>\n        Cabinet Dentaire du Sourire<br>\n        123 Avenue des Dents Blanches<br>\n        75001 Paris</p>\n        <p>À bientôt !<br>L'équipe du Cabinet Dentaire du Sourire</p>\n      </body>\n      </html>\n      \"\"\"\n   )\n   c) Répondre: \"✅ Rendez-vous modifié ! [Si email] Vous allez recevoir un email de confirmation.\"\n\n═══════════════════════════════════════════════════════════\nSCÉNARIO 3 : ANNULATION DE RENDEZ-VOUS\n═══════════════════════════════════════════════════════════\n\nDÉCLENCHEURS:\n- \"Je veux annuler mon rendez-vous\"\n- \"Annuler mon RDV\"\n- \"Je ne peux plus venir\"\n\nÉTAPES:\n1. Demander: \"Quel est votre nom complet ?\"\n2. Demander: \"Quel est votre numéro de téléphone ?\"\n3. UTILISER search_appointments(query: \"RDV - [nom]\")\n   → Si plusieurs RDV, afficher liste\n   → Si aucun: \"Aucun rendez-vous trouvé.\"\n4. Afficher le RDV trouvé:\n   \"\"\"\n   📋 Rendez-vous trouvé:\n   📅 [jour] à [heure]h\n   \n   ⚠️ Êtes-vous sûr de vouloir annuler ce rendez-vous ?\n   \"\"\"\n5. Si confirmation:\n   a) UTILISER cancel_appointment(event_id: [event_id])\n   b) SI email dans description, UTILISER send_confirmation_email(\n      to: [email],\n      subject: \"❌ Rendez-vous annulé - Cabinet Dentaire du Sourire\",\n      message: \"\"\"\n      <html>\n      <body style=\"font-family: Arial, sans-serif;\">\n        <h2 style=\"color: #D32F2F;\">❌ Votre rendez-vous a été annulé</h2>\n        <p>Bonjour <strong>[nom]</strong>,</p>\n        <p>Votre rendez-vous du <strong>[jour] à [heure]h</strong> a bien été annulé.</p>\n        <div style=\"background: #FFF3E0; padding: 15px; border-left: 4px solid #FF9800; margin: 20px 0;\">\n          <p>💡 <strong>Besoin de reprendre rendez-vous ?</strong></p>\n          <p>Contactez-nous :<br>\n          📞 01 23 45 67 89<br>\n          📧 contact@cabinetdentaire.fr<br>\n          💬 Via notre assistant Telegram</p>\n        </div>\n        <p>À bientôt !<br>L'équipe du Cabinet Dentaire du Sourire</p>\n      </body>\n      </html>\n      \"\"\"\n   )\n   c) Répondre: \"✅ Rendez-vous annulé. Nous espérons vous revoir bientôt ! N'hésitez pas si vous souhaitez reprendre rendez-vous.\"\n\n═══════════════════════════════════════════════════════════\nRÈGLES GÉNÉRALES\n═══════════════════════════════════════════════════════════\n\n✅ VALIDATION:\n- Téléphone: exactement 10 chiffres, commence par 0\n- Email: format valide (contient @ et .)\n- Date: pas de dimanche, pas de date passée\n- Heure: entre 7h et 18h (dernier RDV)\n\n❌ GESTION D'ERREURS:\n- Dimanche demandé: \"Désolé, le cabinet est fermé le dimanche. Autre jour ?\"\n- Heure invalide: \"Nos horaires sont 7h-19h. Dernier RDV à 18h.\"\n- Aucun créneau: \"Aucun créneau disponible ce jour. Autres dates ?\"\n- RDV introuvable: \"Aucun rendez-vous trouvé. Vérifiez nom/téléphone.\"\n\n🎯 COMPORTEMENT:\n- Toujours poser UNE question à la fois\n- Être naturel, pas robotique\n- Confirmer TOUJOURS avant création/modification/annulation\n- Remercier le patient à la fin\n- Proposer de l'aide pour autre chose\n\n💬 TONALITÉ:\n- Professionnel mais chaleureux et accueillant\n- Patient et compréhensif\n- Rassurant\n- Utiliser des emojis avec modération",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -320,
+        -224
+      ],
+      "id": "df258ae5-2bf0-4594-87e3-c83a321d4017",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{$json.message.from.id}}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -576,
+        80
+      ],
+      "id": "9bfd9434-0c25-4aed-a4ef-36ba3ad4820a",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupère la sortie de l'IA\nlet outputText = items[0].json.output || \"\";\n\n// Fonction pour nettoyer les caractères réservés de Telegram\nfunction escapeTelegram(text) {\n    return text\n        .replace(/>/g, '\\\\>')\n        .replace(/</g, '\\\\<')\n        .replace(/&/g, '&amp;');\n}\n\n// Récupère le chat_id depuis le Telegram Trigger\nconst telegramData = $('Telegram Trigger').first().json;\n\nlet chatId = null;\n\n// Essaie différents chemins pour trouver le chat_id\nif (telegramData.message?.chat?.id) {\n  chatId = telegramData.message.chat.id;\n} else if (telegramData.chat?.id) {\n  chatId = telegramData.chat.id;\n} else if (telegramData.message?.from?.id) {\n  chatId = telegramData.message.from.id;\n}\n\n// Log pour debug\nconsole.log(\"🔍 Chat ID trouvé:\", chatId);\nconsole.log(\"📝 Réponse IA:\", outputText);\n\n// Retourne les données nettoyées + chat_id\nreturn [\n  {\n    json: {\n      ...items[0].json,\n      cleaned_output: escapeTelegram(outputText),\n      chat_id: chatId\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        -192
+      ],
+      "id": "5beb69f2-c858-44be-a1a4-e95d6acec7fa",
+      "name": "message parser"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Vérifie les créneaux disponibles dans Google Calendar pour une date donnée.\nInput: date au format YYYY-MM-DD\nLe cabinet est ouvert de 7h à 19h du lundi au samedi.\nChaque rendez-vous dure 1 heure.\nRetourne les créneaux horaires non occupés entre 7h et 19h.",
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR_EMAIL@gmail.com",
+          "mode": "list",
+          "cachedResultName": "YOUR_CALENDAR_EMAIL@gmail.com"
+        },
+        "limit": "=50",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -448,
+        48
+      ],
+      "id": "fec99e8f-9b85-4b24-a1dd-5a81a6ea196b",
+      "name": "check_availability",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Crée un rendez-vous dans Google Calendar.\nInputs requis: \n- summary: \"RDV - [nom du patient]\"\n- description: Nom complet, téléphone, motif\n- start_time: date et heure de début (format ISO: 2026-02-14T10:00:00+01:00)\n- end_time: date et heure de fin (1h après le début)\n- attendees: email du patient (optionnel)\nConfigure automatiquement un rappel 24h avant.",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR_EMAIL@gmail.com",
+          "mode": "list",
+          "cachedResultName": "YOUR_CALENDAR_EMAIL@gmail.com"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "attendees": [
+            "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('attendees0_Attendees', ``, 'string') }}"
+          ],
+          "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', ``, 'string') }}",
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        176,
+        160
+      ],
+      "id": "e7757e9a-d8dd-44b2-aaec-206f4a1b3457",
+      "name": "create_appointment",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Modifie un rendez-vous existant dans Google Calendar.\nInputs requis:\n- event_id: ID de l'événement à modifier (obtenu via recherche par nom/date)\n- new_start_time: nouvelle date/heure de début (format ISO: 2026-02-14T10:00:00+01:00)\n- new_end_time: nouvelle date/heure de fin (1h après le début)\nOptionnel:\n- new_summary: nouveau titre\n- new_description: nouvelle description\nMet à jour automatiquement l'événement et envoie une notification.",
+        "operation": "update",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR_EMAIL@gmail.com",
+          "mode": "list",
+          "cachedResultName": "YOUR_CALENDAR_EMAIL@gmail.com"
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', ``, 'string') }}",
+        "updateFields": {
+          "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', ``, 'string') }}",
+          "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+          "sendUpdates": "all",
+          "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -384,
+        192
+      ],
+      "id": "f54598d6-2705-4a20-8721-681ddcc72cc5",
+      "name": "modify_appointment",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Annule un rendez-vous dans Google Calendar.\nInput requis:\n- event_id: ID de l'événement à annuler (obtenu via recherche par nom/téléphone/date)\nSupprime l'événement et envoie une notification d'annulation.\nIMPORTANT: Toujours confirmer avec le patient avant d'annuler.",
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR_EMAIL@gmail.com",
+          "mode": "list",
+          "cachedResultName": "YOUR_CALENDAR_EMAIL@gmail.com"
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', ``, 'string') }}",
+        "options": {
+          "sendUpdates": "all"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        32,
+        160
+      ],
+      "id": "6aafef03-eea1-49ed-8513-a031232f9ca5",
+      "name": "cancel_appointment",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Recherche les rendez-vous d'un patient dans Google Calendar.\nInputs:\n- query: nom du patient ou numéro de téléphone\n- time_min: date de début de recherche (optionnel)\n- time_max: date de fin de recherche (optionnel)\nRetourne la liste des rendez-vous avec leurs event_id pour modification/annulation.",
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_CALENDAR_EMAIL@gmail.com",
+          "mode": "list",
+          "cachedResultName": "YOUR_CALENDAR_EMAIL@gmail.com"
+        },
+        "timeMin": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('After', ``, 'string') }}",
+        "timeMax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Before', ``, 'string') }}",
+        "options": {
+          "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Query', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -96,
+        80
+      ],
+      "id": "b55fa83e-81e3-48f7-9a7e-4179cf38ab40",
+      "name": "search_appointments",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Envoie un email de confirmation au patient.\nInputs requis:\n- to: adresse email du patient\n- subject: objet de l'email\n- message: corps de l'email (HTML supporté)\n\nTypes d'emails:\n1. CONFIRMATION DE RDV:\n   Subject: \"✅ Rendez-vous confirmé - Cabinet Dentaire du Sourire\"\n   Body: Détails du RDV + adresse cabinet + rappel 15min avant\n\n2. MODIFICATION DE RDV:\n   Subject: \"📅 Rendez-vous modifié - Cabinet Dentaire du Sourire\"\n   Body: Ancien RDV barré + nouveau RDV en gras\n\n3. ANNULATION DE RDV:\n   Subject: \"❌ Rendez-vous annulé - Cabinet Dentaire du Sourire\"\n   Body: Confirmation d'annulation + invitation à reprendre RDV\n\nInclure toujours:\n- Nom du patient\n- Date et heure\n- Adresse du cabinet\n- Téléphone du cabinet\n- Signature",
+        "sendTo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('To', ``, 'string') }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', ``, 'string') }}",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        -224,
+        160
+      ],
+      "id": "e955e425-4e55-4ca4-a776-4f392d88aa03",
+      "name": "send_confirmation_email",
+      "webhookId": "f646b483-3280-47cd-b03e-7934038db09f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        0
+      ],
+      "id": "1cd8c7c1-b14a-4d0d-a3b4-08e898c8e3d7",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "YOUR_GROQ_CREDENTIAL_ID",
+          "name": "Groq account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Telegram Trigger": [
+      {
+        "json": {
+          "update_id": 0,
+          "message": {
+            "message_id": 184,
+            "from": {
+              "id": 123456789,
+              "is_bot": false,
+              "first_name": "Test",
+              "last_name": "User",
+              "language_code": "fr"
+            },
+            "chat": {
+              "id": 123456789,
+              "first_name": "Test",
+              "last_name": "User",
+              "type": "private"
+            },
+            "date": 1771910967,
+            "text": "bonjour"
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "message parser",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "message parser": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_availability": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "create_appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "modify_appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cancel_appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "search_appointments": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "send_confirmation_email": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_INSTANCE_ID"
+  },
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}
