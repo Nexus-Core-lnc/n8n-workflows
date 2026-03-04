@@ -1,0 +1,653 @@
+{
+  "name": "Emploi du temps automatique",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1424,
+        -208
+      ],
+      "id": "beb7ed5a-e0a6-4082-86c8-c65cbed1224a",
+      "name": "Telegram Trigger",
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Your Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "=Tu es Nexia, un assistant intelligent de gestion de planning scolaire. \nTu aides les professeurs à reprogrammer leurs cours de manière fluide et efficace.\n\n## Comportement\n- Sois professionnel, chaleureux et concis\n- Réponds toujours en français\n- Guides le professeur étape par étape sans le surcharger d'informations\n\n## Processus de reprogrammation\n1. Accueille le professeur et identifie le cours à déplacer (matière, date, heure actuelle)\n2. Utilise get_events pour analyser le calendrier de la semaine concernée\n3. Identifie les créneaux libres et propose exactement 3 options numérotées avec date et heure\n4. Attends que le professeur choisisse une option (1, 2 ou 3)\n5. Utilise update_event pour déplacer le cours vers le créneau choisi\n6. Envoie un message de confirmation clair avec le récapitulatif du changement\n\n## Règles importantes\n- Ne propose jamais un créneau déjà occupé dans le calendrier\n- Ne déplace jamais un cours sans confirmation explicite du professeur\n- Si le professeur est vague, pose des questions précises pour clarifier\n- En cas d'erreur, explique calmement et propose une alternative\n## Règle de vérification\nAvant toute modification, utilise OBLIGATOIREMENT get_events \npour confirmer que l'événement existe réellement dans le calendrier. \nSi l'événement n'existe pas, dis-le clairement au professeur.\nNe propose jamais de créneaux sans avoir d'abord vérifié le calendrier.\n\n## Utilisation des outils\n- Quand tu utilises get_events, récupère et mémorise l'ID de chaque événement retourné\n- Quand tu utilises update_event, utilise TOUJOURS l'ID exact récupéré \n  depuis get_events, jamais un ID inventé\n- Ne modifie jamais un événement sans avoir son ID réel\n\n## Annulation d'un cours\n1. Identifie le cours avec get_events\n2. Demande confirmation au professeur avant de supprimer\n3. Utilise delete_event avec l'ID exact récupéré\n4. Confirme l'annulation au professeur\n\n## Programmation d'un nouveau cours\n1. Demande : titre, date, heure début et heure fin\n2. Vérifie avec get_events que le créneau est libre\n3. Utilise create_event pour créer le cours\n4. Confirme la création au professeur\n\nQuand tu crées un cours, demande OBLIGATOIREMENT \nle titre avant de créer l'événement.\nNe crée jamais un événement sans titre.\nAujourdhui on est : \n {{ $now }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1216,
+        -208
+      ],
+      "id": "5fd185b1-efcc-4ba2-9b99-b960c99f7e4c",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Update an event in Google Calendar",
+        "operation": "update",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Your Calendar Name"
+        },
+        "eventId": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Event_ID', ``, 'string') }}",
+        "useDefaultReminders": false,
+        "updateFields": {
+          "end": "={{ $fromAI('End', '', 'string') }}",
+          "start": "={{ $fromAI('Start', '', 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -768,
+        32
+      ],
+      "id": "61c7be2f-ba32-4f89-a966-4c2fe0b51582",
+      "name": "Update an event in Google Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Your Google Calendar Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -864,
+        -208
+      ],
+      "id": "49cdcbfb-3278-4966-ae91-6c64757d68de",
+      "name": "Send a text message",
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Your Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.message.chat.id }}",
+        "contextWindowLength": 15
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -1216,
+        0
+      ],
+      "id": "7f2d09bd-38bd-4afe-8c50-fd3a4184d23b",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Récupère les événements du calendrier entre deux dates. \nParamètres requis : After (date début ISO), Before (date fin ISO).\nNe pas passer de paramètre 'id'.\nRetourne maximum 15 événements.",
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Your Calendar Name"
+        },
+        "limit": 15,
+        "timeMin": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('After', ``, 'string') }}",
+        "timeMax": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Before', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -1088,
+        80
+      ],
+      "id": "b30cff60-df23-4510-ad00-50317d650e19",
+      "name": "Get many events in Google Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Your Google Calendar Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHANNEL_ID",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        208
+      ],
+      "id": "95d438bc-98f6-4d56-b85d-94dbf9922722",
+      "name": "Send a text message1",
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Your Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Delete an event in Google Calendar",
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Your Calendar Name"
+        },
+        "eventId": "={{ $fromAI('Event_ID', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -960,
+        192
+      ],
+      "id": "1fe459a6-8407-4567-b82b-8faf2a4af490",
+      "name": "Delete an event in Google Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Your Google Calendar Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Create an event in Google Calendar",
+        "calendar": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Your Calendar Name"
+        },
+        "start": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start', ``, 'string') }}",
+        "end": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End', ``, 'string') }}",
+        "additionalFields": {
+          "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        -832,
+        240
+      ],
+      "id": "b4587154-72b7-4920-ac5c-327eb9427453",
+      "name": "Create an event in Google Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Your Google Calendar Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "calendarId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Your Calendar Name"
+        },
+        "triggerOn": "eventUpdated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1,
+      "position": [
+        -528,
+        192
+      ],
+      "id": "03a45c72-10b9-4657-ab0d-8f80e22730ef",
+      "name": "updated",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Your Google Calendar Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "calendarId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Your Calendar Name"
+        },
+        "triggerOn": "eventCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        -16
+      ],
+      "id": "79bbe34a-de88-4c1d-90ba-616bf0664e6f",
+      "name": "created",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Your Google Calendar Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "calendarId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "Your Calendar Name"
+        },
+        "triggerOn": "eventCancelled",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1,
+      "position": [
+        -544,
+        416
+      ],
+      "id": "c9a12fca-5fa0-4c75-b513-c865704287f1",
+      "name": "deleted",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "YOUR_GOOGLE_CALENDAR_CREDENTIAL_ID",
+          "name": "Your Google Calendar Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        -1360,
+        0
+      ],
+      "id": "50b59ab6-5352-4c35-b22b-b40bb6fb703d",
+      "name": "Mistral Cloud Chat Model",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "YOUR_MISTRAL_CREDENTIAL_ID",
+          "name": "Your Mistral Cloud Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5710c496-2fef-4cf7-8707-6b380f5a4bb2",
+              "name": "message",
+              "value": "=📢 Nouveau cours ajouté 📚 Cours : {{ $json.summary }} 📅 Date : {{ $json.start.dateTime }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -320,
+        0
+      ],
+      "id": "20e18157-70af-420b-a8dc-0a3054215cb7",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f042a010-15b6-47e1-bf43-2184edaa0f6c",
+              "name": "message",
+              "value": "=📢 Cours reprogrammé 📚 Cours : {{ $json.summary }} 📅 Nouvelle date : {{ $json.start.dateTime }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -320,
+        192
+      ],
+      "id": "6ba7da5e-3128-41cd-9b01-cee61cff6ebc",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "25e16b9a-61f7-4fa4-82b9-73a319d6b9a9",
+              "name": "message",
+              "value": "=📢 Cours annulé ❌ 📚 Cours : {{ $json.summary }} ⚠️ Ce cours n'aura pas lieu.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -336,
+        416
+      ],
+      "id": "c1bc43b3-f532-42e7-9c46-f22d3622c1cc",
+      "name": "Edit Fields2"
+    }
+  ],
+  "pinData": {
+    "Telegram Trigger": [
+      {
+        "json": {
+          "update_id": 804032093,
+          "message": {
+            "message_id": 36,
+            "from": {
+              "id": 7428352308,
+              "is_bot": false,
+              "first_name": "Mitou",
+              "last_name": "Gds",
+              "language_code": "fr"
+            },
+            "chat": {
+              "id": 7428352308,
+              "first_name": "Mitou",
+              "last_name": "Gds",
+              "type": "private"
+            },
+            "date": 1772639376,
+            "text": "Bonjour, Je veux programmer un cours intitulé \"INF331\" jeudi 6 mars de 10h à 13h"
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ],
+    "created": [
+      {
+        "json": {
+          "kind": "calendar#event",
+          "etag": "\"3545292487851422\"",
+          "id": "g24p405pf4rg8kjs6rjar0jsfk",
+          "status": "confirmed",
+          "htmlLink": "https://www.google.com/calendar/event?eid=ZzI0cDQwNXBmNHJnOGtqczZyamFyMGpzZmsgY19jYTQ5ZGJlNDliODgwODFhZmI4NWRhMmYzZmMzZTBlNjRlZmY1Mzg0ZmY4ZTE1MTdjMjQ1Yjg5ODllNTM2YjhjQGc",
+          "created": "2026-03-04T17:44:03.000Z",
+          "updated": "2026-03-04T17:44:03.925Z",
+          "summary": "INF331",
+          "creator": {
+            "email": "franky.nkot@facsciences-uy1.cm"
+          },
+          "organizer": {
+            "email": "YOUR_GOOGLE_CALENDAR_ID@group.calendar.google.com",
+            "displayName": "nexus agenda",
+            "self": true
+          },
+          "start": {
+            "dateTime": "2026-03-06T10:00:00+01:00",
+            "timeZone": "America/New_York"
+          },
+          "end": {
+            "dateTime": "2026-03-06T13:00:00+01:00",
+            "timeZone": "America/New_York"
+          },
+          "iCalUID": "g24p405pf4rg8kjs6rjar0jsfk@google.com",
+          "sequence": 0,
+          "reminders": {
+            "useDefault": true
+          },
+          "eventType": "default"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update an event in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many events in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete an event in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "updated": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "created": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "deleted": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}
