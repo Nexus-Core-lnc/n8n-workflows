@@ -117,7 +117,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=AIzaSyBO7JLj7LOErNnQQqWlpb1aXOj1ZYJhorY",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=API_KEY",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -222,7 +222,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=AIzaSyCxT3ZQTwqbVvK4Ra1i2_uH4d2FO0Ls9f0",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=API_KEY",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={\n  \"model\": \"models/gemini-embedding-001\",\n  \"content\": {\n    \"parts\": [{ \"text\": \"={{ $('Edit Fields').first().json.question }}\" }]\n  }\n}",
@@ -269,11 +269,11 @@
           "parameters": [
             {
               "name": "apikey ",
-              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFob25yd3diYmZ3dWRiZGVtZHR3Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MTY5MTkzMywiZXhwIjoyMDg3MjY3OTMzfQ.9Au-wnssc15BBH6_pyoPX_e5B1ZhaRCT-xgt7x01_Qg"
+              "value": "..9Au--xgt7x01_Qg"
             },
             {
               "name": "Authorization ",
-              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFob25yd3diYmZ3dWRiZGVtZHR3Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3MTY5MTkzMywiZXhwIjoyMDg3MjY3OTMzfQ.9Au-wnssc15BBH6_pyoPX_e5B1ZhaRCT-xgt7x01_Qg"
+              "value": "Bearer ..9Au--xgt7x01_Qg"
             },
             {
               "name": "Content-Type",
